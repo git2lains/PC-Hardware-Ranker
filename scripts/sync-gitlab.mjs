@@ -17,6 +17,7 @@ const LOG_PATH = path.join(LOG_DIR, 'sync.log');
 const args = new Set(process.argv.slice(2));
 const NO_GIT = args.has('--no-git');
 const FORCE = args.has('--force');
+const DRY_RUN = args.has('--dry-run');
 
 const MIN_CPU_COUNT = 500;
 const MIN_GPU_COUNT = 400;
@@ -92,50 +93,190 @@ function validateDataset({ cpus, gpus }) {
   }
 }
 
-async function runGit(gitArgs) {
-  return execFileAsync('git', gitArgs, { cwd: ROOT_DIR });
+/**
+ * Summarize added and score-modified CPU/GPU counts for commit message clarity.
+ */
+function summarizeChanges(oldData, newData) {
+  if (!oldData) {
+    return `CPU +${newData.cpus.length}/~0, GPU +${newData.gpus.length}/~0`;
+  }
+
+  const oldCpuMap = new Map(oldData.cpus.map((c) => [c.id, c]));
+  const oldGpuMap = new Map(oldData.gpus.map((g) => [g.id, g]));
+
+  let cpuAdded = 0;
+  let cpuUpdated = 0;
+  for (const c of newData.cpus) {
+    const prev = oldCpuMap.get(c.id);
+    if (!prev) {
+      cpuAdded++;
+    } else if (
+      prev.singleCore !== c.singleCore ||
+      prev.multiCore !== c.multiCore ||
+      prev.isX3D !== c.isX3D ||
+      prev.name !== c.name
+    ) {
+      cpuUpdated++;
+    }
+  }
+
+  let gpuAdded = 0;
+  let gpuUpdated = 0;
+  for (const g of newData.gpus) {
+    const prev = oldGpuMap.get(g.id);
+    if (!prev) {
+      gpuAdded++;
+    } else if (prev.timeSpy !== g.timeSpy || prev.name !== g.name) {
+      gpuUpdated++;
+    }
+  }
+
+  return `CPU +${cpuAdded}/~${cpuUpdated}, GPU +${gpuAdded}/~${gpuUpdated}`;
 }
 
-async function syncToGitLab() {
+async function runGit(gitArgs) {
+  const env = {
+    ...process.env,
+    GIT_TERMINAL_PROMPT: '0',
+    GIT_SSH_COMMAND:
+      process.env.GIT_SSH_COMMAND ||
+      'ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=15',
+  };
+  return execFileAsync('git', gitArgs, { cwd: ROOT_DIR, env });
+}
+
+async function getRemoteAndBranch() {
+  let branch = 'main';
+  try {
+    const { stdout } = await runGit(['rev-parse', '--abbrev-ref', 'HEAD']);
+    const detected = stdout.trim();
+    if (detected && detected !== 'HEAD') {
+      branch = detected;
+    }
+  } catch {
+    // Fallback to main
+  }
+
+  let remoteName = null;
+  let remoteUrl = null;
+  try {
+    const { stdout: remotesOut } = await runGit(['remote']);
+    const remotes = remotesOut
+      .split(/\r?\n/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (remotes.includes('origin')) {
+      remoteName = 'origin';
+    } else if (remotes.length > 0) {
+      remoteName = remotes[0];
+    }
+
+    if (remoteName) {
+      const { stdout: urlOut } = await runGit(['remote', 'get-url', remoteName]);
+      remoteUrl = urlOut.trim();
+    }
+  } catch {
+    // Ignore remote detection failure
+  }
+
+  return { branch, remoteName, remoteUrl };
+}
+
+async function syncToGitLab(changeSummary, { dryRun = false } = {}) {
   try {
     await runGit(['rev-parse', '--is-inside-work-tree']);
   } catch {
-    console.warn('[sync-gitlab] 当前目录尚未初始化 Git 仓库，仅完成本地 JSON 更新。');
-    await appendLog('Skipped git push: not a git repository.');
+    console.warn('[sync-gitlab] 当前目录尚未初始化 Git 仓库，跳过 Git 提交与推送。');
+    if (!dryRun) await appendLog('Skipped git push: not a git repository.');
     return;
   }
 
-  const { stdout: statusOut } = await runGit(['status', '--porcelain', '--', 'public/data/hardware.json']);
-  if (!statusOut.trim()) {
-    console.log('[sync-gitlab] Git 工作区无待提交变更，跳过 commit/push。');
-    await appendLog('Skipped git commit: no working tree changes.');
+  const { branch, remoteName, remoteUrl } = await getRemoteAndBranch();
+  const { stdout: statusOut } = await runGit([
+    'status',
+    '--porcelain',
+    '--',
+    'public/data/hardware.json',
+  ]);
+  const hasUncommittedData = Boolean(statusOut.trim());
+
+  let aheadCount = 0;
+  let behindCount = 0;
+  if (remoteName) {
+    try {
+      await runGit(['fetch', remoteName, branch]);
+      const { stdout: aheadOut } = await runGit([
+        'rev-list',
+        '--count',
+        `${remoteName}/${branch}..HEAD`,
+      ]);
+      const { stdout: behindOut } = await runGit([
+        'rev-list',
+        '--count',
+        `HEAD..${remoteName}/${branch}`,
+      ]);
+      aheadCount = Number(aheadOut.trim()) || 0;
+      behindCount = Number(behindOut.trim()) || 0;
+    } catch {
+      // Remote branch may not exist yet or network check failed
+    }
+  }
+
+  if (dryRun) {
+    console.log(
+      `[dry-run] Git 状态预检 -> 分支: ${branch} | 远端: ${remoteName ? `${remoteName} (${remoteUrl})` : '未配置'} | 待提交 JSON 变更: ${hasUncommittedData ? '是' : '否'} | 本地未推送提交: ${aheadCount} | 远端领先提交: ${behindCount}`
+    );
     return;
   }
 
-  const dateTag = new Date().toISOString().slice(0, 10);
-  await runGit(['add', 'public/data/hardware.json']);
-  await runGit(['commit', '-m', `chore(data): sync hardware benchmark scores (${dateTag})`]);
+  if (!hasUncommittedData && aheadCount === 0) {
+    console.log('[sync-gitlab] 工作区与远端均已同步，无需 commit 或 push。');
+    return;
+  }
+
+  if (hasUncommittedData) {
+    const dateTag = new Date().toISOString().slice(0, 10);
+    const summaryPart = changeSummary ? ` | ${changeSummary}` : '';
+    const commitMsg = `chore(data): update hardware scores (${dateTag}${summaryPart})`;
+
+    await runGit(['add', 'public/data/hardware.json']);
+    await runGit(['commit', '-m', commitMsg]);
+    console.log(`[sync-gitlab] 已创建本地提交: ${commitMsg}`);
+    await appendLog(`Committed public/data/hardware.json: ${commitMsg}`);
+  } else {
+    console.log(`[sync-gitlab] 检测到本地存在 ${aheadCount} 个待推送提交，继续执行推送...`);
+  }
+
+  if (!remoteName) {
+    console.warn('[sync-gitlab] 未配置 Git 远程仓库，已完成本地 commit，跳过 push。');
+    await appendLog('Committed locally; skipped git push (no remote configured).');
+    return;
+  }
 
   try {
-    const { stdout: remoteOut } = await runGit(['remote']);
-    if (!remoteOut.trim()) {
-      console.warn('[sync-gitlab] 未配置 Git 远程仓库，已完成本地 commit，跳过 push。');
-      await appendLog('Committed locally; skipped git push (no remote configured).');
-      return;
+    if (behindCount > 0) {
+      console.log(`[sync-gitlab] 远端 ${remoteName}/${branch} 领先 ${behindCount} 个提交，正在 rebase 对齐...`);
+      await runGit(['pull', '--rebase', '--autostash', remoteName, branch]);
     }
 
-    await runGit(['push']);
-    console.log('[sync-gitlab] 已成功推送最新硬件数据至 Git 远程仓库。');
-    await appendLog('Successfully committed and pushed public/data/hardware.json.');
+    await runGit(['push', remoteName, branch]);
+    const { stdout: hashOut } = await runGit(['rev-parse', '--short', 'HEAD']);
+    const shortHash = hashOut.trim();
+    console.log(
+      `[sync-gitlab] 已成功推送至 ${remoteName}/${branch} (${shortHash}) -> ${remoteUrl}`
+    );
+    await appendLog(`Pushed ${shortHash} to ${remoteName}/${branch} (${remoteUrl}).`);
   } catch (error) {
-    console.error('[sync-gitlab] Git push 失败:', error.message);
+    console.error('[sync-gitlab] Git 同步/推送失败:', error.message);
     await appendLog(`Git push failed: ${error.message}`);
     process.exitCode = 1;
   }
 }
 
 async function main() {
-  console.log('[sync] 正在并发拉取 TopCPU 基准榜单...');
+  console.log(
+    `[sync] 正在并发拉取 TopCPU 基准榜单...${DRY_RUN ? ' (DRY-RUN 预演模式)' : ''}`
+  );
   const [singleHtml, multiHtml, gpuHtml] = await Promise.all([
     fetchWithRetry(DATA_SOURCES.cpuSingle),
     fetchWithRetry(DATA_SOURCES.cpuMulti),
@@ -146,11 +287,12 @@ async function main() {
   validateDataset({ cpus, gpus });
 
   const normalizedCore = JSON.stringify({ cpus, gpus });
+  let parsedOld = null;
   let previousCore = null;
 
   try {
     const rawOld = await fs.readFile(OUTPUT_PATH, 'utf8');
-    const parsedOld = JSON.parse(rawOld);
+    parsedOld = JSON.parse(rawOld);
     if (Array.isArray(parsedOld.cpus) && Array.isArray(parsedOld.gpus)) {
       previousCore = JSON.stringify({ cpus: parsedOld.cpus, gpus: parsedOld.gpus });
     }
@@ -158,11 +300,28 @@ async function main() {
     // First-time generation
   }
 
+  const changeSummary = summarizeChanges(parsedOld, { cpus, gpus });
+
   if (!FORCE && previousCore === normalizedCore) {
     console.log(
-      `[sync] 数据无变化（CPU ${cpus.length} 款，GPU ${gpus.length} 款），跳过写入与推送。`
+      `[sync] 跑分数据无变化（CPU ${cpus.length} 款，GPU ${gpus.length} 款），跳过重写 JSON。`
     );
-    await appendLog(`No data changes (${cpus.length} CPUs, ${gpus.length} GPUs).`);
+    if (!DRY_RUN) {
+      await appendLog(`No data changes (${cpus.length} CPUs, ${gpus.length} GPUs).`);
+    }
+    if (!NO_GIT) {
+      await syncToGitLab('pending local sync', { dryRun: DRY_RUN });
+    }
+    return;
+  }
+
+  if (DRY_RUN) {
+    console.log(
+      `[dry-run] 检测到跑分变更 (${changeSummary})，共 ${cpus.length} 款 CPU，${gpus.length} 款 GPU（未写入磁盘）。`
+    );
+    if (!NO_GIT) {
+      await syncToGitLab(changeSummary, { dryRun: true });
+    }
     return;
   }
 
@@ -182,17 +341,19 @@ async function main() {
   await fs.writeFile(OUTPUT_PATH, `${JSON.stringify(payload, null, 2)}\n`, 'utf8');
 
   console.log(
-    `[sync] 已更新 ${path.relative(ROOT_DIR, OUTPUT_PATH)}：共 ${cpus.length} 款 CPU，${gpus.length} 款 GPU。`
+    `[sync] 已更新 ${path.relative(ROOT_DIR, OUTPUT_PATH)}：共 ${cpus.length} 款 CPU，${gpus.length} 款 GPU (${changeSummary})。`
   );
-  await appendLog(`Updated hardware.json (${cpus.length} CPUs, ${gpus.length} GPUs).`);
+  await appendLog(`Updated hardware.json (${cpus.length} CPUs, ${gpus.length} GPUs | ${changeSummary}).`);
 
   if (!NO_GIT) {
-    await syncToGitLab();
+    await syncToGitLab(changeSummary);
   }
 }
 
 main().catch(async (err) => {
   console.error('[sync] 执行失败:', err.message);
-  await appendLog(`ERROR: ${err.message}`);
+  if (!DRY_RUN) {
+    await appendLog(`ERROR: ${err.message}`);
+  }
   process.exit(1);
 });

@@ -22,8 +22,11 @@
 # 安装依赖
 npm install
 
-# 拉取并清洗最新 TopCPU 基准数据到 public/data/hardware.json（不触发 git）
+# 拉取并清洗最新 TopCPU 基准数据，有变更时自动提交并推送至 GitLab
 npm run update-data
+
+# 仅更新本地 public/data/hardware.json（不触发 git commit / push）
+npm run update-data:local
 
 # 启动本地开发服务器
 npm run dev
@@ -43,28 +46,26 @@ npm run build
 - **Build command**: `npm run build`
 - **Build output directory**: `dist`
 
-## 本地 Windows 定时同步推送 GitLab（7 / 14 天周期）
+## 本地 Windows 任务计划程序定时同步 GitLab（7 / 14 天周期）
 
-项目内置了智能增量同步脚本 [`scripts/sync-gitlab.mjs`](scripts/sync-gitlab.mjs) 与 Windows 任务计划程序注册脚本 [`scripts/register-task.ps1`](scripts/register-task.ps1)：
+项目内置了智能增量同步脚本 [`scripts/sync-gitlab.mjs`](scripts/sync-gitlab.mjs) 与 Windows 任务计划程序专用入口 [`scripts/sync-gitlab.bat`](scripts/sync-gitlab.bat)：
 
 - **自动防误覆写**：解析结果若低于安全阈值（CPU < 500 或 GPU < 400）或遇到异常，直接终止且不覆盖旧文件。
-- **零垃圾 Commit**：仅当硬件型号或跑分与仓库现有 `public/data/hardware.json` 存在实质差异时才提交并 `git push` 到 GitLab 触发 Pages 自动构建。
-- **开机自动补跑**：开启了 `-StartWhenAvailable` 与 `-RunOnlyIfNetworkAvailable`，即使到点时电脑关机，下次开机联网后也会自动补跑一次。
+- **零垃圾 Commit**：仅当硬件型号或跑分与仓库现有 `public/data/hardware.json` 存在实质差异时才提交并 `git push` 到 GitLab 触发 Pages 自动构建；若上次提交后推送中断会自动补推。
+- **独立目录与日志**：`.bat` 脚本会自动切换至仓库根目录、注入本机 `Node / Git / OpenSSH` 路径，并将运行记录输出到 `logs/task-runner.log`。
 
-在仓库根目录执行以下命令即可注册定时任务（默认每 **14 天** 执行一次，改为 7 天只需传 `-IntervalDays 7`）：
+### 图形界面配置步骤（任务计划程序 -> 创建任务）
 
-```powershell
-# 注册每 14 天自动同步任务
-powershell -ExecutionPolicy Bypass -File .\scripts\register-task.ps1 -IntervalDays 14
+1. **常规**：填写任务名称（如 `PC-Hardware-Ranker 自动同步`），勾选 `只在用户登录时运行`（确保可读取当前用户的 `~/.ssh` 私钥）。
+2. **触发器 -> 新建**：选择 `按预定计划 -> 每天`，将 `每隔` 设为 `7` 或 `14` 天（时间可设在常用开机时段或任意时间）。
+3. **操作 -> 新建（启动程序）**：
+   - **程序或脚本(P)**：点击 `浏览(R)...` 选择 `scripts\sync-gitlab.bat`（完整路径：`d:\lains\Desktop\PC-Hardware-Ranker\scripts\sync-gitlab.bat`）
+   - **添加参数(可选)(A)**：留空
+   - **起始于(可选)(T)**：`d:\lains\Desktop\PC-Hardware-Ranker`（可留空，脚本已内置自动切换）
+4. **条件**：勾选 `只有在以下网络连接可用时才启动 -> 任何连接`；建议取消勾选 `只有在计算机使用交流电源时才启动此任务`（笔记本用电池也可运行）。
+5. **设置**：勾选 `允许按需运行任务` 与 **`如果过了计划开始时间，立即启动任务`**（即使关机错过周期，下次开机联网也会自动补跑）。
 
-# 或注册每 7 天自动同步任务
-powershell -ExecutionPolicy Bypass -File .\scripts\register-task.ps1 -IntervalDays 7
-
-# 卸载定时任务
-powershell -ExecutionPolicy Bypass -File .\scripts\register-task.ps1 -Unregister
-```
-
-> 使用自动推送前，请先确保本地仓库已关联 GitLab 远程仓库并配置好免密推送凭据（SSH Key 或 Git Credential Manager）。
+> 如希望静默运行不弹出命令行黑框，可将「程序或脚本」填为 `D:\Programs\Nodejs\node.exe`（或 `wscript` 包装），或者直接在「操作」中保持使用 `.bat` 并配合「常规 -> 隐藏」/独立服务运行。使用自动推送前，请确保本地已配置好 GitLab 免密推送凭据（SSH Key）。
 
 ## 数据来源
 
