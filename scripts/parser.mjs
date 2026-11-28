@@ -11,20 +11,38 @@ export const DATA_SOURCES = {
   gpuTimeSpy: `${TOPCPU_ORIGIN}/gpu-r/3dmark-time-spy`,
 };
 
+const NAMED_ENTITIES = {
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+  nbsp: ' ',
+};
+
 /**
- * Decode basic HTML entities and normalize whitespace.
+ * Decode basic & numeric (decimal/hex) HTML entities, strip zero-width characters,
+ * and normalize whitespace in a single pass.
  * @param {string} input
  * @returns {string}
  */
 export function decodeHtmlText(input) {
-  return input
-    .replace(/&amp;/gi, '&')
-    .replace(/&lt;/gi, '<')
-    .replace(/&gt;/gi, '>')
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;|&apos;/gi, "'")
-    .replace(/&nbsp;/gi, ' ')
-    .replace(/&#(\d+);/g, (_, code) => String.fromCharCode(Number(code)))
+  return String(input)
+    .replace(/[\u200B-\u200D\uFEFF]/g, '')
+    .replace(/&(?:#x([0-9a-f]+)|#(\d+)|(amp|lt|gt|quot|apos|nbsp));/gi, (full, hex, dec, named) => {
+      if (hex !== undefined) {
+        const cp = parseInt(hex, 16);
+        return cp >= 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : full;
+      }
+      if (dec !== undefined) {
+        const cp = Number(dec);
+        return cp >= 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : full;
+      }
+      if (named !== undefined) {
+        return NAMED_ENTITIES[named.toLowerCase()] ?? full;
+      }
+      return full;
+    })
     .replace(/\s+/g, ' ')
     .trim();
 }

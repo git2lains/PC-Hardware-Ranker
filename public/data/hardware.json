@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-11-27T07:53:39.552Z",
+  "updatedAt": "2026-11-28T03:30:38.836Z",
   "sources": {
     "cpuSingle": "https://www.topcpu.net/cpu-r/cinebench-r23-single-core",
     "cpuMulti": "https://www.topcpu.net/cpu-r/cinebench-r23-multi-core",
@@ -353,7 +353,7 @@
     },
     {
       "id": "rr8357",
-      "name": "AMD Ryzen AI Max&#x2B; Pro 395",
+      "name": "AMD Ryzen AI Max+ Pro 395",
       "brand": "AMD",
       "spec": "16C 32T @ 3.0GHz - 2025.01",
       "url": "https://www.topcpu.net/cpu/amd-ryzen-ai-max-pro-395",
@@ -423,7 +423,7 @@
     },
     {
       "id": "rr8126",
-      "name": "AMD Ryzen AI Max&#x2B; 395",
+      "name": "AMD Ryzen AI Max+ 395",
       "brand": "AMD",
       "spec": "16C 32T @ 3.0GHz - 2025.01",
       "url": "https://www.topcpu.net/cpu/amd-ryzen-ai-max-395",
@@ -3853,7 +3853,7 @@
     },
     {
       "id": "rr91",
-      "name": "AMD Ryzen 7 6800U​",
+      "name": "AMD Ryzen 7 6800U",
       "brand": "AMD",
       "spec": "8C 16T @ 2.7GHz - 2022.01",
       "url": "https://www.topcpu.net/cpu/amd-ryzen-7-6800u",

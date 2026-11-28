@@ -9,6 +9,7 @@ import {
   X,
 } from 'lucide-react';
 import type { CpuBrand, CpuOverride, EffectiveCpuItem } from '../types/hardware';
+import { isConsumerCpu } from '../utils/filter';
 import { matchHardware } from '../utils/search';
 
 type CpuSortKey = 'multiCore' | 'singleCore' | 'gamingScore';
@@ -35,6 +36,7 @@ export function CpuLadder({ cpus, onUpdateCpu, onResetCpu }: CpuLadderProps) {
   const [brand, setBrand] = useState<'ALL' | CpuBrand>('ALL');
   const [onlyX3D, setOnlyX3D] = useState(false);
   const [onlyModified, setOnlyModified] = useState(false);
+  const [onlyConsumer, setOnlyConsumer] = useState(true);
   const [limit, setLimit] = useState(PAGE_STEP);
 
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -43,14 +45,14 @@ export function CpuLadder({ cpus, onUpdateCpu, onResetCpu }: CpuLadderProps) {
   const [editX3D, setEditX3D] = useState(false);
 
   const sortedAll = useMemo(() => {
-    const copy = [...cpus];
-    copy.sort((a, b) => {
+    const base = onlyConsumer ? cpus.filter((c) => isConsumerCpu(c.name)) : [...cpus];
+    base.sort((a, b) => {
       if (sortBy === 'singleCore') return b.singleCore - a.singleCore;
       if (sortBy === 'gamingScore') return b.gamingScore - a.gamingScore;
       return b.multiCore - a.multiCore;
     });
-    return copy;
-  }, [cpus, sortBy]);
+    return base;
+  }, [cpus, onlyConsumer, sortBy]);
 
   const maxMetricValue = useMemo(() => {
     if (sortedAll.length === 0) return 1;
@@ -205,6 +207,22 @@ export function CpuLadder({ cpus, onUpdateCpu, onResetCpu }: CpuLadderProps) {
               }`}
             >
               仅看已修改
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setOnlyConsumer((v) => !v);
+                setLimit(PAGE_STEP);
+              }}
+              title="默认开启：剔除线程撕裂者、服务器及工作站 CPU"
+              className={`inline-flex items-center gap-1 rounded-xl border px-3 py-1.5 text-xs font-medium transition ${
+                onlyConsumer
+                  ? 'border-cyan-500/60 bg-cyan-500/20 text-cyan-200'
+                  : 'border-slate-800 bg-slate-950/70 text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              仅看消费级
             </button>
           </div>
         </div>

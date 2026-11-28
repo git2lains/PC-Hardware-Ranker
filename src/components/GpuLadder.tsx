@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Check, Edit3, ExternalLink, RotateCcw, Search, X } from 'lucide-react';
 import type { EffectiveGpuItem, GpuBrand } from '../types/hardware';
+import { isConsumerGpu } from '../utils/filter';
 import { matchHardware } from '../utils/search';
 
 interface GpuLadderProps {
@@ -23,14 +24,16 @@ export function GpuLadder({ gpus, onUpdateGpu, onResetGpu }: GpuLadderProps) {
   const [query, setQuery] = useState('');
   const [brand, setBrand] = useState<'ALL' | GpuBrand>('ALL');
   const [onlyModified, setOnlyModified] = useState(false);
+  const [onlyConsumer, setOnlyConsumer] = useState(true);
   const [limit, setLimit] = useState(PAGE_STEP);
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editScore, setEditScore] = useState('');
 
   const sortedAll = useMemo(() => {
-    return [...gpus].sort((a, b) => b.timeSpy - a.timeSpy);
-  }, [gpus]);
+    const base = onlyConsumer ? gpus.filter((g) => isConsumerGpu(g.name)) : [...gpus];
+    return base.sort((a, b) => b.timeSpy - a.timeSpy);
+  }, [gpus, onlyConsumer]);
 
   const maxScore = useMemo(() => {
     return sortedAll.length > 0 ? Math.max(1, sortedAll[0].timeSpy) : 1;
@@ -134,6 +137,22 @@ export function GpuLadder({ gpus, onUpdateGpu, onResetGpu }: GpuLadderProps) {
               }`}
             >
               仅看已修改
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setOnlyConsumer((v) => !v);
+                setLimit(PAGE_STEP);
+              }}
+              title="默认开启：剔除服务器及工作站 GPU"
+              className={`inline-flex items-center gap-1 rounded-xl border px-3 py-1.5 text-xs font-medium transition ${
+                onlyConsumer
+                  ? 'border-cyan-500/60 bg-cyan-500/20 text-cyan-200'
+                  : 'border-slate-800 bg-slate-950/70 text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              仅看消费级
             </button>
           </div>
         </div>

@@ -6,6 +6,7 @@ import type {
   MatchAnalysis,
   ResolutionKey,
 } from '../types/hardware';
+import { isConsumerCpu, isConsumerGpu } from './filter';
 
 export const RESOLUTION_OPTIONS: Array<{
   key: ResolutionKey;
@@ -373,7 +374,12 @@ export function recommendGpusForCpu(
       ({ analysis }) =>
         Math.abs(analysis.imbalanceIndex) <= 0.14 && analysis.gpuTier.level >= 2
     )
-    .sort((a, b) => Math.abs(a.analysis.imbalanceIndex) - Math.abs(b.analysis.imbalanceIndex));
+    .sort((a, b) => {
+      const aNonConsumer = isConsumerGpu(a.gpu.name) ? 0 : 1;
+      const bNonConsumer = isConsumerGpu(b.gpu.name) ? 0 : 1;
+      if (aNonConsumer !== bNonConsumer) return aNonConsumer - bNonConsumer;
+      return Math.abs(a.analysis.imbalanceIndex) - Math.abs(b.analysis.imbalanceIndex);
+    });
 
   // Pick diverse items (avoid too many identical-score variants next to each other)
   const picked: Array<{ gpu: EffectiveGpuItem; analysis: MatchAnalysis }> = [];
@@ -417,6 +423,9 @@ export function recommendCpusForGpu(
         Math.abs(analysis.imbalanceIndex) <= 0.14 && analysis.cpuTier.level >= 2
     )
     .sort((a, b) => {
+      const aNonConsumer = isConsumerCpu(a.cpu.name) ? 0 : 1;
+      const bNonConsumer = isConsumerCpu(b.cpu.name) ? 0 : 1;
+      if (aNonConsumer !== bNonConsumer) return aNonConsumer - bNonConsumer;
       const aDesktop = /\b(HX|HS|H|U|M\d|Apple|Threadripper|EPYC|Xeon)\b/i.test(a.cpu.name) ? 1 : 0;
       const bDesktop = /\b(HX|HS|H|U|M\d|Apple|Threadripper|EPYC|Xeon)\b/i.test(b.cpu.name) ? 1 : 0;
       if (aDesktop !== bDesktop) return aDesktop - bDesktop;

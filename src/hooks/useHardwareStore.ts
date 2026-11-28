@@ -10,7 +10,7 @@ import type {
 } from '../types/hardware';
 import { calcCpuGamingScore } from '../utils/calculator';
 
-const DEFAULT_DATASET_KEY = 'pchr_default_dataset_v1';
+const DEFAULT_DATASET_KEY = 'pchr_default_dataset_v2';
 const OVERRIDES_KEY = 'pchr_user_overrides_v1';
 const VALUE_LIST_KEY = 'pchr_value_list_v1';
 
