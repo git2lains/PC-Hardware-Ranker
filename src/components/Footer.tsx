@@ -19,7 +19,7 @@ export function Footer({ dataset, modifiedCount, onResetAll }: FooterProps) {
           <div className="space-y-2">
             <div className="flex items-center gap-2 font-semibold text-slate-200">
               <Database className="h-4 w-4 text-cyan-400" />
-              数据来源标注（TopCPU.net 公开跑分榜）
+              数据来源
             </div>
             <ul className="space-y-1 text-slate-400">
               <li>
@@ -64,9 +64,6 @@ export function Footer({ dataset, modifiedCount, onResetAll }: FooterProps) {
           <div className="space-y-2 md:text-right">
             <div>
               默认基准数据更新时间：<span className="font-mono text-slate-200">{formattedDate}</span>
-            </div>
-            <div className="text-slate-500">
-              所有自定义改分与性价比清单均仅保存在你的浏览器 localStorage 中，不上传服务器。
             </div>
             {modifiedCount > 0 && (
               <button

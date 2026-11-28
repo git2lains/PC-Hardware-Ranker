@@ -28,38 +28,6 @@ interface BottleneckCheckerProps {
   gpus: EffectiveGpuItem[];
 }
 
-const PRESET_SCENARIOS: Array<{
-  label: string;
-  cpuPattern: RegExp;
-  gpuPattern: RegExp;
-  resolution: ResolutionKey;
-}> = [
-  {
-    label: '2K 甜点均衡 · 7800X3D + 4070 SUPER',
-    cpuPattern: /Ryzen 7 7800X3D$/i,
-    gpuPattern: /RTX 4070 SUPER$/i,
-    resolution: '1440p',
-  },
-  {
-    label: '1080P 低U高显 · 12400F + 4090',
-    cpuPattern: /Core i5 12400F$/i,
-    gpuPattern: /RTX 4090$/i,
-    resolution: '1080p',
-  },
-  {
-    label: '4K 高U低显 · 9800X3D + 4060',
-    cpuPattern: /Ryzen 7 9800X3D$/i,
-    gpuPattern: /RTX 4060$/i,
-    resolution: '2160p',
-  },
-  {
-    label: '双弱均衡预警 · i3 10100 + GTX 1650 @2K',
-    cpuPattern: /Core i3 10100$/i,
-    gpuPattern: /GTX 1650$/i,
-    resolution: '1440p',
-  },
-];
-
 function TierMeter({
   title,
   subtitle,
@@ -198,14 +166,6 @@ export function BottleneckChecker({ cpus, gpus }: BottleneckCheckerProps) {
     return recommendCpusForGpu(selectedGpu, cpus, resolution, 4);
   }, [selectedGpu, cpus, resolution]);
 
-  const applyPreset = (preset: (typeof PRESET_SCENARIOS)[number]) => {
-    const c = cpus.find((item) => preset.cpuPattern.test(item.name));
-    const g = gpus.find((item) => preset.gpuPattern.test(item.name));
-    if (c) setCpuId(c.id);
-    if (g) setGpuId(g.id);
-    setResolution(preset.resolution);
-  };
-
   // Marker position on [-1, 1] -> [0%, 100%]
   const markerPercent = analysis
     ? Math.max(2, Math.min(98, ((analysis.imbalanceIndex + 1) / 2) * 100))
@@ -219,27 +179,9 @@ export function BottleneckChecker({ cpus, gpus }: BottleneckCheckerProps) {
           <div>
             <h2 className="flex items-center gap-2 text-lg font-bold text-slate-100">
               <Gauge className="h-5 w-5 text-cyan-400" />
-              U显匹配度与绝对战力检测
+              U显匹配度检测
             </h2>
-            <p className="mt-0.5 text-xs text-slate-400">
-              结合 Cinebench R23、3DMark Time Spy、X3D 游戏缓存系数（×1.25）与分辨率压力系数，同时评估相对平衡度与硬件绝对算力。
-            </p>
           </div>
-        </div>
-
-        {/* Presets */}
-        <div className="mt-4 flex flex-wrap items-center gap-2">
-          <span className="text-xs text-slate-400">典型场景体验：</span>
-          {PRESET_SCENARIOS.map((preset) => (
-            <button
-              key={preset.label}
-              type="button"
-              onClick={() => applyPreset(preset)}
-              className="rounded-lg border border-slate-700/80 bg-slate-950/80 px-2.5 py-1 text-xs text-slate-300 transition hover:border-cyan-500/50 hover:text-cyan-300"
-            >
-              {preset.label}
-            </button>
-          ))}
         </div>
 
         {/* Resolution Selection */}
@@ -342,7 +284,7 @@ export function BottleneckChecker({ cpus, gpus }: BottleneckCheckerProps) {
                 </div>
 
                 <div className="rounded-xl border border-slate-700/80 bg-slate-950 px-4 py-2 text-right">
-                  <div className="text-[11px] text-slate-400">平衡指数 I ∈ [-1.0, 1.0]</div>
+                  <div className="text-[11px] text-slate-400">平衡指数</div>
                   <div
                     className={`font-mono text-2xl font-extrabold ${
                       Math.abs(analysis.imbalanceIndex) <= 0.15

@@ -135,8 +135,16 @@ function summarizeChanges(oldData, newData) {
 }
 
 async function runGit(gitArgs) {
+  const extraPaths = [
+    'D:\\Programs\\Git\\cmd',
+    'D:\\Programs\\Nodejs',
+    'C:\\Windows\\System32\\OpenSSH',
+  ];
+  const currentPath = process.env.PATH || '';
+  const mergedPath = [currentPath, ...extraPaths].filter(Boolean).join(path.delimiter);
   const env = {
     ...process.env,
+    PATH: mergedPath,
     GIT_TERMINAL_PROMPT: '0',
     GIT_SSH_COMMAND:
       process.env.GIT_SSH_COMMAND ||
@@ -274,6 +282,9 @@ async function syncToGitLab(changeSummary, { dryRun = false } = {}) {
 }
 
 async function main() {
+  if (!DRY_RUN) {
+    await appendLog('Task started.');
+  }
   console.log(
     `[sync] 正在并发拉取 TopCPU 基准榜单...${DRY_RUN ? ' (DRY-RUN 预演模式)' : ''}`
   );

@@ -14,8 +14,6 @@ interface HeaderProps {
   onChangeTab: (tab: ActiveTab) => void;
   modifiedCount: number;
   onResetAll: () => void;
-  cpuCount: number;
-  gpuCount: number;
 }
 
 const TABS: Array<{
@@ -34,8 +32,6 @@ export function Header({
   onChangeTab,
   modifiedCount,
   onResetAll,
-  cpuCount,
-  gpuCount,
 }: HeaderProps) {
   const [confirmingReset, setConfirmingReset] = useState(false);
 
@@ -61,14 +57,11 @@ export function Header({
               <h1 className="text-base font-bold tracking-tight text-slate-100 sm:text-lg">
                 PC-Hardware-Ranker
               </h1>
-              <p className="text-xs text-slate-400">
-                已收录 {cpuCount} 款 CPU · {gpuCount} 款 GPU（纯静态本地存储）
-              </p>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
-            {modifiedCount > 0 ? (
+            {modifiedCount > 0 && (
               <button
                 type="button"
                 onClick={handleResetClick}
@@ -83,10 +76,6 @@ export function Header({
                   ? `再次点击确认还原全部 (${modifiedCount})`
                   : `一键还原默认分数 (${modifiedCount})`}
               </button>
-            ) : (
-              <span className="inline-flex items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-900/60 px-3 py-1.5 text-xs text-slate-400">
-                当前使用默认基准分数
-              </span>
             )}
           </div>
         </div>
