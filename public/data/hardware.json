@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-11-28T03:30:38.836Z",
+  "updatedAt": "2026-12-02T13:39:02.856Z",
   "sources": {
     "cpuSingle": "https://www.topcpu.net/cpu-r/cinebench-r23-single-core",
     "cpuMulti": "https://www.topcpu.net/cpu-r/cinebench-r23-multi-core",
@@ -10857,7 +10857,7 @@
       "id": "rr4956",
       "name": "NVIDIA GeForce GT 1030",
       "brand": "NVIDIA",
-      "spec": "6GB GDDR5 - 2019.03",
+      "spec": "2GB GDDR5 - 2017.05",
       "url": "https://www.topcpu.net/cpu/geforce-gt-1030",
       "timeSpy": 1087
     },
