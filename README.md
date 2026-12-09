@@ -72,3 +72,7 @@ npm run build
 - CPU R23 单核：https://www.topcpu.net/cpu-r/cinebench-r23-single-core
 - CPU R23 多核：https://www.topcpu.net/cpu-r/cinebench-r23-multi-core
 - GPU 3DMark Time Spy：https://www.topcpu.net/gpu-r/3dmark-time-spy
+
+## 作者主页
+
+- 个人网站：[https://git2lains.github.io/personal-site](https://git2lains.github.io/personal-site)
