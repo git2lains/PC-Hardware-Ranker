@@ -65,6 +65,17 @@ export function Footer({ dataset, modifiedCount, onResetAll }: FooterProps) {
             <div>
               默认基准数据更新时间：<span className="font-mono text-slate-200">{formattedDate}</span>
             </div>
+            <div>
+              <a
+                href="https://git2lains.github.io/personal-site"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-cyan-400 hover:underline"
+              >
+                lains
+                <ExternalLink className="h-3 w-3" />
+              </a>
+            </div>
             {modifiedCount > 0 && (
               <button
                 type="button"
